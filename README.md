@@ -15,9 +15,13 @@
   - [Using Docker](#using-docker)
     - [Setting up multi data market release for the first time](#setting-up-multi-data-market-release-for-the-first-time)
     - [Running from a previously configured multi data market release](#running-from-a-previously-configured-multi-data-market-release)
+    - [Quick Devnet Setup](#quick-devnet-setup)
+      - [Supported Data Markets on Devnet](#supported-data-markets-on-devnet)
+    - [Overriding Default .env Generation](#overriding-default-env-generation)
     - [Simulation submissions](#simulation-submissions)
 - [Monitoring and Debugging](#monitoring-and-debugging)
   - [Monitoring](#monitoring)
+    - [Enhanced Monitoring with Multiple Nodes (Optional)](#enhanced-monitoring-with-multiple-nodes-optional)
   - [Debugging](#debugging)
 - [For Contributors](#for-contributors)
 - [Case Studies](#case-studies)
@@ -251,6 +255,79 @@ You will be prompted to choose whether you wish to change the previously configu
 
 Choose `y` or `n` depending on whether you wish to change them.
 
+#### Quick Devnet Setup
+
+The `build.sh` script provides a `--devnet` flag for quick devnet deployment without manual configuration prompts.
+
+To use this feature, run:
+```bash
+./build.sh --devnet
+```
+
+When the `--devnet` flag is used:
+1. The script automatically configures for devnet chain
+2. Uses devnet-specific defaults:
+   - Devnet RPC URL: `https://rpc-devnet.powerloom.dev`
+   - Devnet Protocol State Contract: `0x3B5A0FB70ef68B5dd677C7d614dFB89961f97401`
+   - Devnet Data Market Contracts (Uniswap V2 by default)
+3. Auto-selects existing devnet environment files (if multiple exist, uses the first one)
+4. Skips chain selection prompts for faster setup
+5. Sets `OVERRIDE_DEFAULTS=true` to preserve devnet configuration
+
+You can combine this with other flags:
+```bash
+./build.sh --devnet --skip-credential-update
+./build.sh --devnet --data-market-contract-number 1  # For Aave V3 on devnet
+```
+
+This is ideal for developers who frequently switch between mainnet and devnet environments.
+
+##### Supported Data Markets on Devnet
+
+The snapshotter lite node supports multiple data markets on devnet:
+
+1. **Uniswap V2** (Default)
+   - Contract: `0x8C3fDC3A281BbB8231c9c92712fE670eFA655e5f`
+   - Branch: `eth_uniswapv2-lite_v2`
+
+2. **Aave V3** 
+   - Contract: `0x4229Ad271d8b11f2AdBDe77099752a534470876b`
+   - Branch: `eth_aavev3_lite_v2`
+
+When running with the `--devnet` flag, you'll be prompted to select a data market. You can also specify it directly:
+
+```bash
+# For Aave V3 on devnet
+./build.sh --devnet --data-market-contract-number 1
+
+# For Uniswap V2 on devnet (default)
+./build.sh --devnet --data-market-contract-number 2
+```
+
+Each data market creates its own environment file (`.env-devnet-<DATAMARKET>-ETH`) to maintain separate configurations.
+
+#### Overriding Default .env Generation
+
+The `build.sh` script provides a mechanism to override the default generation of the `.env` file and customize various configuration parameters. This is useful when you need a specific setup that differs from the standard defaults or an existing `.env` configuration.
+
+To use this feature, you can pass the `--override` flag when running the setup script (e.g. `./build.sh --override`)
+
+When the `--override` flag is detected:
+1.  The script will enter a custom configuration mode.
+2.  You will be prompted to input values for:
+    *   `POWERLOOM_CHAIN` (e.g., mainnet, devnet)
+    *   `NAMESPACE` (e.g., UNISWAPV2, AAVEV3, or a custom name)
+    *   `SOURCE_CHAIN` (e.g., ETH)
+    *   `POWERLOOM_RPC_URL`
+    *   `PROTOCOL_STATE_CONTRACT`
+    *   `DATA_MARKET_CONTRACT` (this will be a direct input, not a selection)
+    *   Custom configuration and compute repository branches (optional).
+3.  Based on your inputs, a new `.env-<FULL_NAMESPACE>` file will be created or an existing one will be updated with these new override values. The `FULL_NAMESPACE` is derived from `POWERLOOM_CHAIN`, `NAMESPACE`, and `SOURCE_CHAIN`.
+4.  The script will then prompt for essential credentials like `SOURCE_RPC_URL`, `SIGNER_ACCOUNT_ADDRESS`, `SIGNER_ACCOUNT_PRIVATE_KEY`, and `SLOT_ID` for this new or updated `.env` file.
+5.  An `OVERRIDE_DEFAULTS=true` flag will be set in the generated `.env` file, ensuring these custom settings are preserved during subsequent runs unless `--override` is used again.
+
+This allows for fine-grained control over the node's configuration directly from the command line during setup.
+
 #### Simulation submissions
 
 Once all the steps around network selection and local collector setup are complete, the installer will start the snapshotter node and you should see submissions against `epochId=0` in your terminal logs that denotes the node is able to send simulation submissions to the sequencer.
@@ -269,6 +346,50 @@ To enable Telegram reporting for snapshotter issues:
 2. Start the bot by typing the `/start` command in the chat. You will receive a response containing your `Chat ID` for the bot.
 3. Enter the `Chat ID` when prompted on node startup.
 4. You will now receive an error report whenever your node fails to process an epoch or snapshot.
+
+---
+#### Enhanced Monitoring with Multiple Nodes (Optional)
+
+For operators managing multiple snapshotter nodes, you can organize alerts using topic-based monitoring within a single Telegram group. This feature allows you to separate and categorize alerts from different nodes or environments (e.g., mainnet vs. devnet, different data markets).
+
+**Benefits:**
+- **Centralized Management**: Monitor all your nodes from one Telegram group
+- **Organized Alerts**: Separate topics for different nodes/environments
+- **Easy Identification**: Quickly identify which node needs attention
+- **Scalable**: Add new nodes without creating additional groups
+
+**Setup Instructions:**
+
+1. **Create a Group with Topics Support**
+   - Create a new Telegram group
+   - Add [@PowerloomReportingBot](https://t.me/PowerloomReportingBot) to the group
+
+2. **Enable Topics Feature**
+   - Go to group settings → "Edit Group"
+   - Enable "Topics" feature
+   - This converts your group into a forum-style group with separate topic threads
+
+3. **Create Topic Threads**
+   - Create a new topic for each node you want to monitor
+   - Use descriptive names like:
+     - "Mainnet-UniswapV2-Node"
+     - "Devnet-AaveV3-Node" 
+     - "Production-Node-1", etc.
+
+4. **Get Topic Configuration**
+   - In the specific topic thread, send `/thread_info` to [@PowerloomReportingBot](https://t.me/PowerloomReportingBot)
+   - The bot will respond with:
+     ```
+     Chat ID: -1001234567890
+     Topic ID: 123
+     ```
+
+5. **Configure Your Node**
+   - When prompted during node setup, enter:
+     - **Chat ID**: The chat ID from step 4
+     - **Topic ID**: The topic ID from step 4 (optional - leave empty for general group messages)
+
+> **💡 Pro Tip**: Keep a record of your topic IDs and their corresponding nodes for easy reference when scaling your infrastructure.
 
 ### Debugging
 Usually the easiest way to fix node related issues is to restart the node. If you're facing issues with the node, you can try going through the logs present in the `logs` directory. If you're unable to find the issue, you can reach out to us on [Discord](https://powerloom.io/discord) and we will be happy to help you out.
